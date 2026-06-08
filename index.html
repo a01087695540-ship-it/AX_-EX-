@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>삼성전자 판매 분석 대시보드</title>
+    
+    <!-- 외부 라이브러리 CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <style>
+        /* ========== 전역 스타일 ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Malgun Gothic', '맑은 고딕', Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        /* ========== 헤더 ========== */
+        .header {
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            color: white;
+            padding: 2rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .header-info {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            opacity: 0.95;
+        }
+        
+        /* ========== 컨테이너 ========== */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        /* ========== 업로드 영역 ========== */
+        .upload-section {
+            background: white;
+            border-radius: 8px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .dropzone {
+            border: 3px dashed #cbd5e1;
+            border-radius: 8px;
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f8fafc;
+        }
+        
+        .dropzone:hover, .dropzone.dragover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+        
+        .dropzone-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            color: #64748b;
+        }
+        
+        .dropzone-text {
+            font-size: 1.1rem;
+            color: #475569;
+            margin-bottom: 0.5rem;
+        }
+        
+        .dropzone-subtext {
+            font-size: 0.9rem;
+            color: #94a3b8;
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        /* ========== 필터 영역 ========== */
+        .filter-section {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            display: none;
+        }
+        
+        .filter-section.active {
+            display: block;
+        }
+        
+        .filter-header {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: #1e293b;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 0.5rem;
+        }
+        
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .filter-item {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .filter-item label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+            color: #475569;
+        }
+        
+        .filter-item select, .filter-item input {
+            padding: 0.6rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            background: white;
+        }
+        
+        .filter-item select:focus, .filter-item input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+        
+        .multi-select-container {
+            position: relative;
+        }
+        
+        .multi-select-button {
+            padding: 0.6rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            background: white;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+        
+        .multi-select-dropdown {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            margin-top: 0.25rem;
+            max-height: 250px;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .multi-select-dropdown.active {
+            display: block;
+        }
+        
+        .multi-select-item {
+            padding: 0.5rem 0.8rem;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+        }
+        
+        .multi-select-item:hover {
+            background: #f1f5f9;
+        }
+        
+        .multi-select-item input[type="checkbox"] {
+            margin-right: 0.5rem;
+        }
+        
+        .multi-select-controls {
+            padding: 0.5rem 0.8rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .multi-select-controls button {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.8rem;
+            border: 1px solid #cbd5e1;
+            background: white;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        
+        .multi-select-controls button:hover {
+            background: #f1f5f9;
+        }
+        
+        .filter-summary {
+            background: #f8fafc;
+            padding: 1rem;
+            border-radius: 4px;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            color: #475569;
+        }
+        
+        .filter-summary strong {
+            color: #1e293b;
+        }
+        
+        /* ========== 탭 네비게이션 ========== */
+        .tabs {
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            display: none;
+        }
+        
+        .tabs.active {
+            display: block;
+        }
+        
+        .tab-nav {
+            display: flex;
+            border-bottom: 2px solid #e2e8f0;
+            overflow-x: auto;
+        }
+        
+        .tab-button {
+            padding: 1rem 1.5rem;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #64748b;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        
+        .tab-button:hover {
+            color: #3b82f6;
+            background: #f8fafc;
+        }
+        
+        .tab-button.active {
+            color: #3b82f6;
+            border-bottom-color: #3b82f6;
+        }
+        
+        .tab-content {
+            display: none;
+            padding: 2rem;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* ========== KPI 카드 ========== */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .kpi-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border-left: 4px solid #3b82f6;
+        }
+        
+        .kpi-label {
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-bottom: 0.5rem;
+        }
+        
+        .kpi-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        
+        .kpi-unit {
+            font-size: 1rem;
+            font-weight: 400;
+            color: #64748b;
+        }
+        
+        /* ========== 차트 컨테이너 ========== */
+        .chart-container {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: #1e293b;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            height: 400px;
+        }
+        
+        .chart-wrapper.small {
+            height: 300px;
+        }
+        
+        /* ========== 테이블 ========== */
+        .table-container {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        
+        thead {
+            background: #f8fafc;
+        }
+        
+        th {
+            padding: 0.8rem;
+            text-align: left;
+            font-weight: 600;
+            color: #475569;
+            border-bottom: 2px solid #e2e8f0;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        th:hover {
+            background: #f1f5f9;
+        }
+        
+        th.sortable::after {
+            content: ' ⇅';
+            color: #cbd5e1;
+        }
+        
+        th.sort-asc::after {
+            content: ' ↑';
+            color: #3b82f6;
+        }
+        
+        th.sort-desc::after {
+            content: ' ↓';
+            color: #3b82f6;
+        }
+        
+        td {
+            padding: 0.8rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        tbody tr:hover {
+            background: #f8fafc;
+        }
+        
+        .text-right {
+            text-align: right;
+        }
+        
+        .text-center {
+            text-align: center;
+        }
+        
+        /* ========== 페이지네이션 ========== */
+        .pagination-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        
+        .pagination-info {
+            font-size: 0.9rem;
+            color: #64748b;
+        }
+        
+        .pagination-controls {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+        
+        .pagination-button {
+            padding: 0.5rem 1rem;
+            border: 1px solid #cbd5e1;
+            background: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        
+        .pagination-button:hover:not(:disabled) {
+            background: #f1f5f9;
+        }
+        
+        .pagination-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .pagination-button.active {
+            background: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+        
+        .page-size-select {
+            padding: 0.5rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        /* ========== 검색 ========== */
+        .search-container {
+            margin-bottom: 1rem;
+        }
+        
+        .search-input {
+            width: 100%;
+            max-width: 400px;
+            padding: 0.6rem 1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+        
+        /* ========== 로딩 ========== */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+            color: #64748b;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .spinner {
+            border: 4px solid #e2e8f0;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* ========== 에러 메시지 ========== */
+        .error-message {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 1rem;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        
+        .error-message.active {
+            display: block;
+        }
+        
+        /* ========== 인쇄 스타일 ========== */
+        @media print {
+            body {
+                background: white;
+            }
+            
+            .header {
+                background: #1e3a8a;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            
+            .upload-section,
+            .filter-section,
+            .tab-nav,
+            .pagination-controls,
+            .search-container {
+                display: none !important;
+            }
+            
+            .tabs,
+            .tab-content {
+                display: block !important;
+            }
+            
+            .chart-container,
+            .table-container,
+            .kpi-card {
+                page-break-inside: avoid;
+                box-shadow: none;
+                border: 1px solid #e2e8f0;
+            }
+            
+            .kpi-card {
+                border-left: 4px solid #3b82f6;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+        
+        /* ========== 반응형 ========== */
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+            
+            .header h1 {
+                font-size: 1.5rem;
+            }
+            
+            .header-info {
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+            
+            .filter-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .tab-nav {
+                flex-wrap: wrap;
+            }
+            
+            .pagination-container {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ========== 헤더 ========== -->
+    <div class="header">
+        <h1>📊 삼성전자 판매 분석 대시보드</h1>
+        <div class="header-info">
+            <div id="dateRangeDisplay">분석 기간: -</div>
+            <div id="dataCountDisplay">분석 데이터: -</div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <!-- ========== 업로드 영역 ========== -->
+        <div class="upload-section" id="uploadSection">
+            <div class="dropzone" id="dropzone">
+                <div class="dropzone-icon">📁</div>
+                <div class="dropzone-text">엑셀 파일을 드래그하여 놓거나 클릭하여 선택하세요</div>
+                <div class="dropzone-subtext">지원 형식: .xlsx (수만~수십만 행 가능)</div>
+                <input type="file" id="fileInput" accept=".xlsx">
+            </div>
+        </div>
+        
+        <!-- ========== 로딩 ========== -->
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div>데이터를 처리하는 중입니다...</div>
+        </div>
+        
+        <!-- ========== 에러 메시지 ========== -->
+        <div class="error-message" id="errorMessage"></div>
+        
+        <!-- ========== 필터 영역 ========== -->
+        <div class="filter-section" id="filterSection">
+            <div class="filter-header">🔍 필터 설정</div>
+            <div class="filter-grid">
+                <!-- 날짜 범위 -->
+                <div class="filter-item">
+                    <label>시작일</label>
+                    <input type="date" id="startDate">
+                </div>
+                <div class="filter-item">
+                    <label>종료일</label>
+                    <input type="date" id="endDate">
+                </div>
+                
+                <!-- 다중 선택 필터들 -->
+                <div class="filter-item">
+                    <label>성별</label>
+                    <div class="multi-select-container" data-filter="gender"></div>
+                </div>
+                
+                <div class="filter-item">
+                    <label>연령대</label>
+                    <div class="multi-select-container" data-filter="age"></div>
+                </div>
+                
+                <div class="filter-item">
+                    <label>채널</label>
+                    <div class="multi-select-container" data-filter="channel"></div>
+                </div>
+                
+                <div class="filter-item">
+                    <label>통합매장명</label>
+                    <div class="multi-select-container" data-filter="store"></div>
+                </div>
+                
+                <div class="filter-item">
+                    <label>프리미엄</label>
+                    <div class="multi-select-container" data-filter="premium"></div>
+                </div>
+                
+                <div class="filter-item">
+                    <label>거주지역</label>
+                    <div class="multi-select-container" data-filter="region"></div>
+                </div>
+                
+                <div class="filter-item">
+                    <label>카테고리</label>
+                    <div class="multi-select-container" data-filter="category"></div>
+                </div>
+            </div>
+            
+            <div class="filter-summary" id="filterSummary"></div>
+        </div>
+        
+        <!-- ========== 탭 네비게이션 ========== -->
+        <div class="tabs" id="tabs">
+            <div class="tab-nav">
+                <button class="tab-button active" data-tab="overview">Overview</button>
+                <button class="tab-button" data-tab="customer">고객분석</button>
+                <button class="tab-button" data-tab="product">상품분석</button>
+                <button class="tab-button" data-tab="channel">채널분석</button>
+                <button class="tab-button" data-tab="store">매장분석</button>
+                <button class="tab-button" data-tab="detail">거래상세</button>
+            </div>
+            
+            <!-- ========== Overview 탭 ========== -->
+            <div class="tab-content active" id="tab-overview">
+                <div class="kpi-grid" id="kpiCards"></div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">📈 일별 매출 추이</div>
+                    <div class="chart-wrapper">
+                        <canvas id="dailySalesChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="table-container">
+                    <div class="chart-title">📋 실적 요약</div>
+                    <table id="summaryTable"></table>
+                </div>
+            </div>
+            
+            <!-- ========== 고객분석 탭 ========== -->
+            <div class="tab-content" id="tab-customer">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+                    <div class="chart-container">
+                        <div class="chart-title">👥 성별 매출 비중</div>
+                        <div class="chart-wrapper small">
+                            <canvas id="genderChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-container">
+                        <div class="chart-title">👤 연령대별 매출 비중</div>
+                        <div class="chart-wrapper small">
+                            <canvas id="ageChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="table-container">
+                    <div class="chart-title">📊 고객 세그먼트별 상세</div>
+                    <table id="customerSegmentTable"></table>
+                </div>
+            </div>
+            
+            <!-- ========== 상품분석 탭 ========== -->
+            <div class="tab-content" id="tab-product">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+                    <div class="chart-container">
+                        <div class="chart-title">📦 카테고리별 매출 비중</div>
+                        <div class="chart-wrapper small">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-container">
+                        <div class="chart-title">⭐ 프리미엄 등급별 매출</div>
+                        <div class="chart-wrapper small">
+                            <canvas id="premiumChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="table-container">
+                    <div class="chart-title">📋 상품 카테고리별 상세</div>
+                    <table id="categoryTable"></table>
+                </div>
+            </div>
+            
+            <!-- ========== 채널분석 탭 ========== -->
+            <div class="tab-content" id="tab-channel">
+                <div class="chart-container">
+                    <div class="chart-title">🏪 채널별 매출 비중</div>
+                    <div class="chart-wrapper small">
+                        <canvas id="channelPieChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="table-container">
+                    <div class="chart-title">📊 채널별 상세 실적</div>
+                    <table id="channelTable"></table>
+                </div>
+            </div>
+            
+            <!-- ========== 매장분석 탭 ========== -->
+            <div class="tab-content" id="tab-store">
+                <div class="chart-container">
+                    <div class="chart-title">🏬 통합매장별 매출 (상위 20개)</div>
+                    <div class="chart-wrapper">
+                        <canvas id="storeChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="table-container">
+                    <div class="chart-title">📋 매장별 상세 실적</div>
+                    <table id="storeTable"></table>
+                </div>
+            </div>
+            
+            <!-- ========== 거래상세 탭 ========== -->
+            <div class="tab-content" id="tab-detail">
+                <div class="search-container">
+                    <input type="text" class="search-input" id="searchInput" placeholder="영수증번호, 상품명, 매장명, 고객ID 등으로 검색...">
+                </div>
+                
+                <div class="table-container">
+                    <div class="chart-title">📋 거래 내역</div>
+                    <table id="detailTable"></table>
+                    
+                    <div class="pagination-container">
+                        <div class="pagination-info" id="paginationInfo"></div>
+                        <div class="pagination-controls">
+                            <select class="page-size-select" id="pageSizeSelect">
+                                <option value="50">50행</option>
+                                <option value="100">100행</option>
+                                <option value="200">200행</option>
+                                <option value="500">500행</option>
+                            </select>
+                            <button class="pagination-button" id="firstPage">처음</button>
+                            <button class="pagination-button" id="prevPage">이전</button>
+                            <span id="pageNumbers"></span>
+                            <button class="pagination-button" id="nextPage">다음</button>
+                            <button class="pagination-button" id="lastPage">끝</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // ==================== 설정 영역 ====================
+        // 컬럼명 매핑 (엑셀 파일의 컬럼명과 일치하도록 수정)
+        const COLUMN_MAPPING = {
+            date: '주문일자',           // 날짜 컬럼
+            revenue: '실매출액',         // 매출 컬럼
+            totalRevenue: '총매출액',    // 총매출
+            discount: '할인액',          // 할인액
+            netRevenue: '순매출액',      // 순매출
+            quantity: '수량',            // 수량
+            gender: '성별',              // 성별
+            age: '연령대',               // 연령대
+            channel: '채널',             // 채널
+            store: '통합매장명',         // 매장명
+            premium: '프리미엄',         // 프리미엄
+            region: '거주지역',          // 지역
+            category: '카테고리',        // 카테고리
+            productName: '상품명',       // 상품명
+            receiptNo: '영수증번호',     // 영수증번호
+            customerId: '고객ID',        // 고객ID
+            series: '시리즈',            // 시리즈
+            memberType: '회원구분'       // 회원구분
+        };
+        
+        // ==================== 전역 변수 ====================
+        let rawData = [];           // 원본 데이터
+        let filteredData = [];      // 필터된 데이터
+        let charts = {};            // Chart.js 인스턴스 저장
+        let filterState = {         // 필터 상태
+            startDate: null,
+            endDate: null,
+            gender: [],
+            age: [],
+            channel: [],
+            store: [],
+            premium: [],
+            region: [],
+            category: []
+        };
+        
+        // 페이지네이션 상태
+        let paginationState = {
+            currentPage: 1,
+            pageSize: 50,
+            sortColumn: null,
+            sortDirection: 'asc',
+            searchQuery: ''
+        };
+        
+        // ==================== 유틸리티 함수 ====================
+        
+        // Debounce 함수
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+        
+        // 숫자 포맷팅
+        function formatNumber(num) {
+            if (num === null || num === undefined) return '-';
+            return Math.round(num).toLocaleString('ko-KR');
+        }
+        
+        // 날짜 포맷팅
+        function formatDate(date) {
+            if (!date) return '-';
+            const d = new Date(date);
+            return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+        }
+        
+        // 퍼센트 포맷팅
+        function formatPercent(num) {
+            if (num === null || num === undefined) return '-';
+            return num.toFixed(1) + '%';
+        }
+        
+        // 에러 표시
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('active');
+            setTimeout(() => errorDiv.classList.remove('active'), 5000);
+        }
+        
+        // 로딩 표시
+        function showLoading(show) {
+            const loading = document.getElementById('loading');
+            loading.classList.toggle('active', show);
+        }
+        
+        // ==================== 파일 업로드 처리 ====================
+        
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        
+        dropzone.addEventListener('click', () => fileInput.click());
+        
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dragover');
+        });
+        
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('dragover');
+        });
+        
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+        
+        // 파일 처리
+        function handleFile(file) {
+            if (!file.name.endsWith('.xlsx')) {
+                showError('엑셀 파일(.xlsx)만 업로드 가능합니다.');
+                return;
+            }
+            
+            showLoading(true);
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+                    
+                    if (jsonData.length === 0) {
+                        throw new Error('데이터가 비어있습니다.');
+                    }
+                    
+                    processData(jsonData);
+                    showLoading(false);
+                } catch (error) {
+                    showLoading(false);
+                    showError('파일 처리 중 오류가 발생했습니다: ' + error.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+        
+        // ==================== 데이터 처리 ====================
+        
+        function processData(data) {
+            // 데이터 전처리
+            rawData = data.map(row => {
+                const processed = {};
+                Object.keys(COLUMN_MAPPING).forEach(key => {
+                    const colName = COLUMN_MAPPING[key];
+                    processed[key] = row[colName];
+                });
+                
+                // 날짜 파싱
+                if (processed.date) {
+                    const excelDate = processed.date;
+                    if (typeof excelDate === 'number') {
+                        // 엑셀 날짜 시리얼 번호를 JavaScript Date로 변환
+                        const date = new Date((excelDate - 25569) * 86400 * 1000);
+                        processed.dateObj = date;
+                    } else if (excelDate instanceof Date) {
+                        processed.dateObj = excelDate;
+                    } else if (typeof excelDate === 'string') {
+                        processed.dateObj = new Date(excelDate);
+                    }
+                }
+                
+                // 숫자 변환
+                ['revenue', 'totalRevenue', 'discount', 'netRevenue', 'quantity'].forEach(field => {
+                    processed[field] = Number(processed[field]) || 0;
+                });
+                
+                return processed;
+            });
+            
+            // 날짜 범위 계산
+            const dates = rawData.map(d => d.dateObj).filter(d => d && !isNaN(d));
+            if (dates.length > 0) {
+                const minDate = new Date(Math.min(...dates));
+                const maxDate = new Date(Math.max(...dates));
+                
+                filterState.startDate = formatDateForInput(minDate);
+                filterState.endDate = formatDateForInput(maxDate);
+                
+                document.getElementById('startDate').value = filterState.startDate;
+                document.getElementById('endDate').value = filterState.endDate;
+            }
+            
+            // 필터 초기화
+            initFilters();
+            
+            // 초기 필터링
+            applyFilters();
+            
+            // UI 표시
+            document.getElementById('uploadSection').style.display = 'none';
+            document.getElementById('filterSection').classList.add('active');
+            document.getElementById('tabs').classList.add('active');
+        }
+        
+        function formatDateForInput(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+        
+        // ==================== 필터 초기화 ====================
+        
+        function initFilters() {
+            const filterKeys = ['gender', 'age', 'channel', 'store', 'premium', 'region', 'category'];
+            
+            filterKeys.forEach(key => {
+                const container = document.querySelector(`.multi-select-container[data-filter="${key}"]`);
+                const values = [...new Set(rawData.map(d => d[key]).filter(v => v))].sort();
+                
+                createMultiSelect(container, key, values);
+            });
+            
+            // 날짜 필터 이벤트
+            document.getElementById('startDate').addEventListener('change', debounce(applyFilters, 150));
+            document.getElementById('endDate').addEventListener('change', debounce(applyFilters, 150));
+        }
+        
+        function createMultiSelect(container, filterKey, values) {
+            const button = document.createElement('div');
+            button.className = 'multi-select-button';
+            button.innerHTML = `<span>전체 선택됨 (${values.length})</span><span>▼</span>`;
+            
+            const dropdown = document.createElement('div');
+            dropdown.className = 'multi-select-dropdown';
+            
+            // 전체 선택/해제 버튼
+            const controls = document.createElement('div');
+            controls.className = 'multi-select-controls';
+            controls.innerHTML = `
+                <button class="select-all">전체 선택</button>
+                <button class="select-none">전체 해제</button>
+            `;
+            dropdown.appendChild(controls);
+            
+            // 옵션들
+            values.forEach(value => {
+                const item = document.createElement('div');
+                item.className = 'multi-select-item';
+                item.innerHTML = `
+                    <input type="checkbox" value="${value}" checked>
+                    <span>${value}</span>
+                `;
+                dropdown.appendChild(item);
+            });
+            
+            container.appendChild(button);
+            container.appendChild(dropdown);
+            
+            // 이벤트 핸들러
+            button.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dropdown.classList.toggle('active');
+            });
+            
+            controls.querySelector('.select-all').addEventListener('click', () => {
+                dropdown.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = true);
+                updateMultiSelectButton(button, dropdown, values.length);
+                applyFilters();
+            });
+            
+            controls.querySelector('.select-none').addEventListener('click', () => {
+                dropdown.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+                updateMultiSelectButton(button, dropdown, values.length);
+                applyFilters();
+            });
+            
+            dropdown.querySelectorAll('.multi-select-item').forEach(item => {
+                item.addEventListener('click', (e) => {
+                    if (e.target.tagName !== 'INPUT') {
+                        const checkbox = item.querySelector('input');
+                        checkbox.checked = !checkbox.checked;
+                    }
+                    updateMultiSelectButton(button, dropdown, values.length);
+                    debounce(applyFilters, 150)();
+                });
+            });
+            
+            // 외부 클릭 시 닫기
+            document.addEventListener('click', (e) => {
+                if (!container.contains(e.target)) {
+                    dropdown.classList.remove('active');
+                }
+            });
+        }
+        
+        function updateMultiSelectButton(button, dropdown, total) {
+            const checked = dropdown.querySelectorAll('input[type="checkbox"]:checked').length;
+            const span = button.querySelector('span');
+            if (checked === 0) {
+                span.textContent = '선택 없음';
+            } else if (checked === total) {
+                span.textContent = `전체 선택됨 (${total})`;
+            } else {
+                span.textContent = `${checked}개 선택됨`;
+            }
+        }
+        
+        function getFilterValues(filterKey) {
+            const container = document.querySelector(`.multi-select-container[data-filter="${filterKey}"]`);
+            if (!container) return [];
+            const checkboxes = container.querySelectorAll('input[type="checkbox"]:checked');
+            return Array.from(checkboxes).map(cb => cb.value);
+        }
+        
+        // ==================== 필터 적용 ====================
+        
+        function applyFilters() {
+            // 필터 상태 업데이트
+            filterState.startDate = document.getElementById('startDate').value;
+            filterState.endDate = document.getElementById('endDate').value;
+            filterState.gender = getFilterValues('gender');
+            filterState.age = getFilterValues('age');
+            filterState.channel = getFilterValues('channel');
+            filterState.store = getFilterValues('store');
+            filterState.premium = getFilterValues('premium');
+            filterState.region = getFilterValues('region');
+            filterState.category = getFilterValues('category');
+            
+            // 데이터 필터링
+            filteredData = rawData.filter(row => {
+                // 날짜 필터
+                if (filterState.startDate && row.dateObj) {
+                    const start = new Date(filterState.startDate);
+                    if (row.dateObj < start) return false;
+                }
+                if (filterState.endDate && row.dateObj) {
+                    const end = new Date(filterState.endDate);
+                    end.setHours(23, 59, 59);
+                    if (row.dateObj > end) return false;
+                }
+                
+                // 다중 선택 필터
+                if (filterState.gender.length > 0 && !filterState.gender.includes(row.gender)) return false;
+                if (filterState.age.length > 0 && !filterState.age.includes(row.age)) return false;
+                if (filterState.channel.length > 0 && !filterState.channel.includes(row.channel)) return false;
+                if (filterState.store.length > 0 && !filterState.store.includes(row.store)) return false;
+                if (filterState.premium.length > 0 && !filterState.premium.includes(row.premium)) return false;
+                if (filterState.region.length > 0 && !filterState.region.includes(row.region)) return false;
+                if (filterState.category.length > 0 && !filterState.category.includes(row.category)) return false;
+                
+                return true;
+            });
+            
+            // 필터 요약 업데이트
+            updateFilterSummary();
+            
+            // 헤더 정보 업데이트
+            updateHeaderInfo();
+            
+            // 현재 활성 탭에 따라 차트/테이블 업데이트
+            const activeTab = document.querySelector('.tab-button.active').dataset.tab;
+            updateTabContent(activeTab);
+        }
+        
+        function updateFilterSummary() {
+            const summary = [];
+            
+            if (filterState.startDate || filterState.endDate) {
+                summary.push(`기간: ${filterState.startDate || '시작'} ~ ${filterState.endDate || '끝'}`);
+            }
+            
+            const filterLabels = {
+                gender: '성별',
+                age: '연령대',
+                channel: '채널',
+                store: '매장',
+                premium: '프리미엄',
+                region: '지역',
+                category: '카테고리'
+            };
+            
+            Object.keys(filterLabels).forEach(key => {
+                const values = filterState[key];
+                if (values.length > 0 && values.length < getFilterValues(key).length + 10) {
+                    const label = filterLabels[key];
+                    if (values.length <= 3) {
+                        summary.push(`${label}: ${values.join(', ')}`);
+                    } else {
+                        summary.push(`${label}: ${values[0]} 외 ${values.length - 1}개`);
+                    }
+                }
+            });
+            
+            const summaryDiv = document.getElementById('filterSummary');
+            if (summary.length > 0) {
+                summaryDiv.innerHTML = '<strong>적용된 필터:</strong> ' + summary.join(' | ');
+            } else {
+                summaryDiv.innerHTML = '<strong>적용된 필터:</strong> 전체 데이터';
+            }
+        }
+        
+        function updateHeaderInfo() {
+            const dateDisplay = document.getElementById('dateRangeDisplay');
+            const countDisplay = document.getElementById('dataCountDisplay');
+            
+            if (filterState.startDate && filterState.endDate) {
+                dateDisplay.textContent = `분석 기간: ${filterState.startDate} ~ ${filterState.endDate}`;
+            }
+            
+            countDisplay.textContent = `분석 데이터: ${formatNumber(filteredData.length)}건`;
+        }
+        
+        // ==================== 탭 전환 ====================
+        
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', () => {
+                const tabId = button.dataset.tab;
+                
+                // 탭 버튼 활성화
+                document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+                button.classList.add('active');
+                
+                // 탭 컨텐츠 활성화
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                document.getElementById(`tab-${tabId}`).classList.add('active');
+                
+                // 탭 컨텐츠 업데이트
+                updateTabContent(tabId);
+            });
+        });
+        
+        function updateTabContent(tabId) {
+            switch(tabId) {
+                case 'overview':
+                    updateOverviewTab();
+                    break;
+                case 'customer':
+                    updateCustomerTab();
+                    break;
+                case 'product':
+                    updateProductTab();
+                    break;
+                case 'channel':
+                    updateChannelTab();
+                    break;
+                case 'store':
+                    updateStoreTab();
+                    break;
+                case 'detail':
+                    updateDetailTab();
+                    break;
+            }
+        }
+        
+        // ==================== Overview 탭 ====================
+        
+        function updateOverviewTab() {
+            updateKPICards();
+            updateDailySalesChart();
+            updateSummaryTable();
+        }
+        
+        function updateKPICards() {
+            const totalRevenue = filteredData.reduce((sum, d) => sum + d.revenue, 0);
+            const totalDiscount = filteredData.reduce((sum, d) => sum + d.discount, 0);
+            const totalQuantity = filteredData.reduce((sum, d) => sum + d.quantity, 0);
+            const avgRevenue = filteredData.length > 0 ? totalRevenue / filteredData.length : 0;
+            const avgDiscount = filteredData.reduce((sum, d) => sum + d.totalRevenue, 0);
+            const discountRate = avgDiscount > 0 ? (totalDiscount / avgDiscount * 100) : 0;
+            
+            const kpis = [
+                { label: '총 매출액', value: formatNumber(totalRevenue), unit: '원' },
+                { label: '거래 건수', value: formatNumber(filteredData.length), unit: '건' },
+                { label: '평균 거래액', value: formatNumber(avgRevenue), unit: '원' },
+                { label: '총 할인액', value: formatNumber(totalDiscount), unit: '원' },
+                { label: '평균 할인율', value: formatPercent(discountRate), unit: '' },
+                { label: '총 수량', value: formatNumber(totalQuantity), unit: '개' }
+            ];
+            
+            const container = document.getElementById('kpiCards');
+            container.innerHTML = kpis.map(kpi => `
+                <div class="kpi-card">
+                    <div class="kpi-label">${kpi.label}</div>
+                    <div class="kpi-value">${kpi.value} <span class="kpi-unit">${kpi.unit}</span></div>
+                </div>
+            `).join('');
+        }
+        
+        function updateDailySalesChart() {
+            // 일별 매출 집계
+            const dailySales = {};
+            filteredData.forEach(row => {
+                if (!row.dateObj) return;
+                const dateKey = formatDate(row.dateObj);
+                if (!dailySales[dateKey]) {
+                    dailySales[dateKey] = 0;
+                }
+                dailySales[dateKey] += row.revenue;
+            });
+            
+            // 날짜순 정렬
+            const sortedDates = Object.keys(dailySales).sort((a, b) => {
+                const dateA = new Date(a.split('.').join('-'));
+                const dateB = new Date(b.split('.').join('-'));
+                return dateA - dateB;
+            });
+            
+            const labels = sortedDates;
+            const data = sortedDates.map(date => dailySales[date]);
+            
+            const ctx = document.getElementById('dailySalesChart');
+            
+            if (charts.dailySales) {
+                // 기존 차트 업데이트
+                charts.dailySales.data.labels = labels;
+                charts.dailySales.data.datasets[0].data = data;
+                charts.dailySales.update();
+            } else {
+                // 새 차트 생성
+                charts.dailySales = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: '일별 매출',
+                            data: data,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => '매출: ' + formatNumber(context.parsed.y) + '원'
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: (value) => formatNumber(value) + '원'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        
+        function updateSummaryTable() {
+            const summary = {
+                총매출액: filteredData.reduce((sum, d) => sum + d.revenue, 0),
+                총할인액: filteredData.reduce((sum, d) => sum + d.discount, 0),
+                순매출액: filteredData.reduce((sum, d) => sum + d.netRevenue, 0),
+                거래건수: filteredData.length,
+                총수량: filteredData.reduce((sum, d) => sum + d.quantity, 0),
+                평균거래액: filteredData.length > 0 ? filteredData.reduce((sum, d) => sum + d.revenue, 0) / filteredData.length : 0
+            };
+            
+            const table = document.getElementById('summaryTable');
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>항목</th>
+                        <th class="text-right">값</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${Object.entries(summary).map(([key, value]) => `
+                        <tr>
+                            <td>${key}</td>
+                            <td class="text-right">${formatNumber(value)}${['거래건수', '총수량'].includes(key) ? '건' : '원'}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            `;
+        }
+        
+        // ==================== 고객분석 탭 ====================
+        
+        function updateCustomerTab() {
+            updateGenderChart();
+            updateAgeChart();
+            updateCustomerSegmentTable();
+        }
+        
+        function updateGenderChart() {
+            const genderSales = {};
+            filteredData.forEach(row => {
+                if (!row.gender) return;
+                if (!genderSales[row.gender]) genderSales[row.gender] = 0;
+                genderSales[row.gender] += row.revenue;
+            });
+            
+            const labels = Object.keys(genderSales);
+            const data = Object.values(genderSales);
+            
+            updatePieChart('genderChart', 'gender', labels, data, ['#3b82f6', '#ec4899']);
+        }
+        
+        function updateAgeChart() {
+            const ageSales = {};
+            filteredData.forEach(row => {
+                if (!row.age) return;
+                if (!ageSales[row.age]) ageSales[row.age] = 0;
+                ageSales[row.age] += row.revenue;
+            });
+            
+            const labels = Object.keys(ageSales).sort();
+            const data = labels.map(age => ageSales[age]);
+            
+            updatePieChart('ageChart', 'age', labels, data);
+        }
+        
+        function updateCustomerSegmentTable() {
+            const segments = {};
+            filteredData.forEach(row => {
+                const key = `${row.gender || '-'}_${row.age || '-'}`;
+                if (!segments[key]) {
+                    segments[key] = {
+                        gender: row.gender || '-',
+                        age: row.age || '-',
+                        count: 0,
+                        revenue: 0
+                    };
+                }
+                segments[key].count++;
+                segments[key].revenue += row.revenue;
+            });
+            
+            const sortedSegments = Object.values(segments).sort((a, b) => b.revenue - a.revenue);
+            
+            const table = document.getElementById('customerSegmentTable');
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>성별</th>
+                        <th>연령대</th>
+                        <th class="text-right">거래건수</th>
+                        <th class="text-right">총매출액</th>
+                        <th class="text-right">평균거래액</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sortedSegments.map(seg => `
+                        <tr>
+                            <td>${seg.gender}</td>
+                            <td>${seg.age}</td>
+                            <td class="text-right">${formatNumber(seg.count)}</td>
+                            <td class="text-right">${formatNumber(seg.revenue)}원</td>
+                            <td class="text-right">${formatNumber(seg.revenue / seg.count)}원</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            `;
+        }
+        
+        // ==================== 상품분석 탭 ====================
+        
+        function updateProductTab() {
+            updateCategoryChart();
+            updatePremiumChart();
+            updateCategoryTable();
+        }
+        
+        function updateCategoryChart() {
+            const categorySales = {};
+            filteredData.forEach(row => {
+                if (!row.category) return;
+                if (!categorySales[row.category]) categorySales[row.category] = 0;
+                categorySales[row.category] += row.revenue;
+            });
+            
+            const sorted = Object.entries(categorySales).sort((a, b) => b[1] - a[1]);
+            const labels = sorted.map(([k]) => k);
+            const data = sorted.map(([, v]) => v);
+            
+            updatePieChart('categoryChart', 'category', labels, data);
+        }
+        
+        function updatePremiumChart() {
+            const premiumSales = {};
+            filteredData.forEach(row => {
+                const premium = row.premium || '기타';
+                if (!premiumSales[premium]) premiumSales[premium] = 0;
+                premiumSales[premium] += row.revenue;
+            });
+            
+            const sorted = Object.entries(premiumSales).sort((a, b) => b[1] - a[1]);
+            const labels = sorted.map(([k]) => k);
+            const data = sorted.map(([, v]) => v);
+            
+            updatePieChart('premiumChart', 'premium', labels, data);
+        }
+        
+        function updateCategoryTable() {
+            const categories = {};
+            filteredData.forEach(row => {
+                const cat = row.category || '-';
+                if (!categories[cat]) {
+                    categories[cat] = { count: 0, revenue: 0, quantity: 0 };
+                }
+                categories[cat].count++;
+                categories[cat].revenue += row.revenue;
+                categories[cat].quantity += row.quantity;
+            });
+            
+            const sorted = Object.entries(categories).sort((a, b) => b[1].revenue - a[1].revenue);
+            
+            const table = document.getElementById('categoryTable');
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>카테고리</th>
+                        <th class="text-right">거래건수</th>
+                        <th class="text-right">총매출액</th>
+                        <th class="text-right">평균거래액</th>
+                        <th class="text-right">총수량</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sorted.map(([cat, data]) => `
+                        <tr>
+                            <td>${cat}</td>
+                            <td class="text-right">${formatNumber(data.count)}</td>
+                            <td class="text-right">${formatNumber(data.revenue)}원</td>
+                            <td class="text-right">${formatNumber(data.revenue / data.count)}원</td>
+                            <td class="text-right">${formatNumber(data.quantity)}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            `;
+        }
+        
+        // ==================== 채널분석 탭 ====================
+        
+        function updateChannelTab() {
+            const channelSales = {};
+            filteredData.forEach(row => {
+                const channel = row.channel || '-';
+                if (!channelSales[channel]) {
+                    channelSales[channel] = { count: 0, revenue: 0, discount: 0 };
+                }
+                channelSales[channel].count++;
+                channelSales[channel].revenue += row.revenue;
+                channelSales[channel].discount += row.discount;
+            });
+            
+            const labels = Object.keys(channelSales);
+            const data = Object.values(channelSales).map(c => c.revenue);
+            
+            updatePieChart('channelPieChart', 'channelPie', labels, data);
+            
+            const sorted = Object.entries(channelSales).sort((a, b) => b[1].revenue - a[1].revenue);
+            
+            const table = document.getElementById('channelTable');
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>채널</th>
+                        <th class="text-right">거래건수</th>
+                        <th class="text-right">총매출액</th>
+                        <th class="text-right">평균거래액</th>
+                        <th class="text-right">총할인액</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sorted.map(([channel, data]) => `
+                        <tr>
+                            <td>${channel}</td>
+                            <td class="text-right">${formatNumber(data.count)}</td>
+                            <td class="text-right">${formatNumber(data.revenue)}원</td>
+                            <td class="text-right">${formatNumber(data.revenue / data.count)}원</td>
+                            <td class="text-right">${formatNumber(data.discount)}원</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            `;
+        }
+        
+        // ==================== 매장분석 탭 ====================
+        
+        function updateStoreTab() {
+            const storeSales = {};
+            filteredData.forEach(row => {
+                const store = row.store || '-';
+                if (!storeSales[store]) {
+                    storeSales[store] = { count: 0, revenue: 0 };
+                }
+                storeSales[store].count++;
+                storeSales[store].revenue += row.revenue;
+            });
+            
+            const sorted = Object.entries(storeSales).sort((a, b) => b[1].revenue - a[1].revenue);
+            const top20 = sorted.slice(0, 20);
+            
+            const labels = top20.map(([store]) => store);
+            const data = top20.map(([, data]) => data.revenue);
+            
+            const ctx = document.getElementById('storeChart');
+            
+            if (charts.store) {
+                charts.store.data.labels = labels;
+                charts.store.data.datasets[0].data = data;
+                charts.store.update();
+            } else {
+                charts.store = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: '매출액',
+                            data: data,
+                            backgroundColor: '#3b82f6'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        indexAxis: 'y',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => '매출: ' + formatNumber(context.parsed.x) + '원'
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: (value) => formatNumber(value)
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            const table = document.getElementById('storeTable');
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>매장명</th>
+                        <th class="text-right">거래건수</th>
+                        <th class="text-right">총매출액</th>
+                        <th class="text-right">평균거래액</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sorted.map(([store, data]) => `
+                        <tr>
+                            <td>${store}</td>
+                            <td class="text-right">${formatNumber(data.count)}</td>
+                            <td class="text-right">${formatNumber(data.revenue)}원</td>
+                            <td class="text-right">${formatNumber(data.revenue / data.count)}원</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            `;
+        }
+        
+        // ==================== 거래상세 탭 ====================
+        
+        function updateDetailTab() {
+            renderDetailTable();
+        }
+        
+        // 검색 이벤트
+        document.getElementById('searchInput').addEventListener('input', debounce((e) => {
+            paginationState.searchQuery = e.target.value.toLowerCase();
+            paginationState.currentPage = 1;
+            renderDetailTable();
+        }, 300));
+        
+        // 페이지 크기 변경
+        document.getElementById('pageSizeSelect').addEventListener('change', (e) => {
+            paginationState.pageSize = parseInt(e.target.value);
+            paginationState.currentPage = 1;
+            renderDetailTable();
+        });
+        
+        // 페이지네이션 버튼
+        document.getElementById('firstPage').addEventListener('click', () => {
+            paginationState.currentPage = 1;
+            renderDetailTable();
+        });
+        
+        document.getElementById('prevPage').addEventListener('click', () => {
+            if (paginationState.currentPage > 1) {
+                paginationState.currentPage--;
+                renderDetailTable();
+            }
+        });
+        
+        document.getElementById('nextPage').addEventListener('click', () => {
+            const totalPages = getTotalPages();
+            if (paginationState.currentPage < totalPages) {
+                paginationState.currentPage++;
+                renderDetailTable();
+            }
+        });
+        
+        document.getElementById('lastPage').addEventListener('click', () => {
+            paginationState.currentPage = getTotalPages();
+            renderDetailTable();
+        });
+        
+        function getTotalPages() {
+            const searchData = getSearchedData();
+            return Math.ceil(searchData.length / paginationState.pageSize) || 1;
+        }
+        
+        function getSearchedData() {
+            if (!paginationState.searchQuery) return filteredData;
+            
+            return filteredData.filter(row => {
+                const searchFields = [
+                    row.receiptNo,
+                    row.productName,
+                    row.store,
+                    row.customerId,
+                    row.category,
+                    row.channel
+                ].map(v => String(v || '').toLowerCase());
+                
+                return searchFields.some(field => field.includes(paginationState.searchQuery));
+            });
+        }
+        
+        function renderDetailTable() {
+            const searchData = getSearchedData();
+            const totalPages = getTotalPages();
+            const start = (paginationState.currentPage - 1) * paginationState.pageSize;
+            const end = start + paginationState.pageSize;
+            const pageData = searchData.slice(start, end);
+            
+            const table = document.getElementById('detailTable');
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th class="sortable" data-column="date">주문일자</th>
+                        <th class="sortable" data-column="receiptNo">영수증번호</th>
+                        <th class="sortable" data-column="store">매장명</th>
+                        <th class="sortable" data-column="category">카테고리</th>
+                        <th class="sortable" data-column="productName">상품명</th>
+                        <th class="sortable text-right" data-column="quantity">수량</th>
+                        <th class="sortable text-right" data-column="revenue">매출액</th>
+                        <th class="sortable text-right" data-column="discount">할인액</th>
+                        <th class="sortable" data-column="gender">성별</th>
+                        <th class="sortable" data-column="age">연령대</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${pageData.map(row => `
+                        <tr>
+                            <td>${formatDate(row.dateObj)}</td>
+                            <td>${row.receiptNo || '-'}</td>
+                            <td>${row.store || '-'}</td>
+                            <td>${row.category || '-'}</td>
+                            <td>${row.productName || '-'}</td>
+                            <td class="text-right">${formatNumber(row.quantity)}</td>
+                            <td class="text-right">${formatNumber(row.revenue)}</td>
+                            <td class="text-right">${formatNumber(row.discount)}</td>
+                            <td>${row.gender || '-'}</td>
+                            <td>${row.age || '-'}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            `;
+            
+            // 정렬 이벤트 추가
+            table.querySelectorAll('th.sortable').forEach(th => {
+                th.addEventListener('click', () => {
+                    const column = th.dataset.column;
+                    if (paginationState.sortColumn === column) {
+                        paginationState.sortDirection = paginationState.sortDirection === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        paginationState.sortColumn = column;
+                        paginationState.sortDirection = 'asc';
+                    }
+                    sortDetailData();
+                    renderDetailTable();
+                });
+            });
+            
+            // 정렬 표시 업데이트
+            if (paginationState.sortColumn) {
+                const sortTh = table.querySelector(`th[data-column="${paginationState.sortColumn}"]`);
+                if (sortTh) {
+                    sortTh.classList.add(paginationState.sortDirection === 'asc' ? 'sort-asc' : 'sort-desc');
+                }
+            }
+            
+            // 페이지네이션 정보 업데이트
+            document.getElementById('paginationInfo').textContent = 
+                `총 ${formatNumber(searchData.length)}건 중 ${start + 1}-${Math.min(end, searchData.length)}건 표시`;
+            
+            // 페이지 번호 표시
+            renderPageNumbers(totalPages);
+            
+            // 버튼 상태 업데이트
+            document.getElementById('firstPage').disabled = paginationState.currentPage === 1;
+            document.getElementById('prevPage').disabled = paginationState.currentPage === 1;
+            document.getElementById('nextPage').disabled = paginationState.currentPage === totalPages;
+            document.getElementById('lastPage').disabled = paginationState.currentPage === totalPages;
+        }
+        
+        function sortDetailData() {
+            const column = paginationState.sortColumn;
+            const direction = paginationState.sortDirection;
+            
+            filteredData.sort((a, b) => {
+                let aVal = a[column];
+                let bVal = b[column];
+                
+                if (column === 'date') {
+                    aVal = a.dateObj ? a.dateObj.getTime() : 0;
+                    bVal = b.dateObj ? b.dateObj.getTime() : 0;
+                }
+                
+                if (typeof aVal === 'number' && typeof bVal === 'number') {
+                    return direction === 'asc' ? aVal - bVal : bVal - aVal;
+                }
+                
+                aVal = String(aVal || '');
+                bVal = String(bVal || '');
+                return direction === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+            });
+        }
+        
+        function renderPageNumbers(totalPages) {
+            const container = document.getElementById('pageNumbers');
+            const current = paginationState.currentPage;
+            const pages = [];
+            
+            // 최대 5개 페이지 번호 표시
+            let start = Math.max(1, current - 2);
+            let end = Math.min(totalPages, start + 4);
+            
+            if (end - start < 4) {
+                start = Math.max(1, end - 4);
+            }
+            
+            for (let i = start; i <= end; i++) {
+                pages.push(i);
+            }
+            
+            container.innerHTML = pages.map(page => `
+                <button class="pagination-button ${page === current ? 'active' : ''}" 
+                        onclick="paginationState.currentPage = ${page}; renderDetailTable();">
+                    ${page}
+                </button>
+            `).join('');
+        }
+        
+        // ==================== 차트 헬퍼 함수 ====================
+        
+        function updatePieChart(canvasId, chartKey, labels, data, colors = null) {
+            const ctx = document.getElementById(canvasId);
+            
+            const defaultColors = [
+                '#3b82f6', '#ec4899', '#8b5cf6', '#10b981', '#f59e0b',
+                '#ef4444', '#06b6d4', '#84cc16', '#f97316', '#6366f1'
+            ];
+            
+            const backgroundColors = colors || defaultColors.slice(0, labels.length);
+            
+            if (charts[chartKey]) {
+                charts[chartKey].data.labels = labels;
+                charts[chartKey].data.datasets[0].data = data;
+                charts[chartKey].data.datasets[0].backgroundColor = backgroundColors;
+                charts[chartKey].update();
+            } else {
+                charts[chartKey] = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: backgroundColors
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => {
+                                        const label = context.label || '';
+                                        const value = formatNumber(context.parsed);
+                                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                        const percent = ((context.parsed / total) * 100).toFixed(1);
+                                        return `${label}: ${value}원 (${percent}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
